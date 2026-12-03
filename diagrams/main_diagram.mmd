@@ -1,0 +1,61 @@
+flowchart TB
+    sts_svc["STS<br/>Identity Access Management AWS STS"]
+    helm["Kubernetes Helm"]
+    secret["secret"]
+    iam["AWS IAM"]
+    kms["AWS KMS"]
+    oidc["EKS OIDC provider"]
+    consume_role["AWS<br/>consume_pod_role"]
+    consume_perm["No permissions assigned,<br/>used for identity"]
+    vault_role["AWS<br/>vault_eks_server_role"]
+    vault_perm["Permissions to access KMS +<br/>AWS auth and AWS secrets<br/>engine permissions"]
+
+    subgraph default_ns[" "]
+        direction TB
+        ns_default["ns<br/>Default K8S namespace"]
+        sdk["Vault client + AWS SDK"]
+        pod["pod<br/>Consume pod"]
+        sa["sa<br/>Annotated SA with IAM role"]
+        pod <--> sdk
+        pod --> sa
+    end
+
+    subgraph vault_ns[" "]
+        direction TB
+        ns_vault["ns<br/>Vault K8S namespace"]
+        cm["cm<br/>vault_init_config ConfigMap"]
+        github["TF provision<br/>terraform-aws-k8s-vault-setup"]
+        vsts["sts<br/>Vault StatefulSet"]
+        cm -->|"Github provision repository"| github
+        vsts --> cm
+    end
+
+    %% Vault deployment
+    helm -->|"Vault official Helm Chart"| vault_ns
+    cm -->|"vault-root-creds K8S secret"| secret
+
+    %% Vault server AWS integration
+    vsts -->|"AWS secrets"| iam
+    vsts <-->|"auto seal/unseal"| kms
+    vsts --> vault_role
+    vault_role --> vault_perm
+    vsts <-->|"AWS IAM vault_eks_server_role"| oidc
+
+    %% Consumer pod
+    pod --> consume_role
+    consume_role --> consume_perm
+
+    %% STS flow
+    pod -->|"1.AssumeRoleWithWebIdentity"| oidc
+    oidc -->|"2.JWT presented from the pod"| sts_svc
+    sts_svc -->|"3.Returning temporary STS credentials"| pod
+
+    classDef k8s fill:#326ce5,stroke:#fff,color:#fff;
+    classDef aws fill:#7aa116,stroke:#4d6b0c,color:#fff;
+    classDef sec fill:#dd2c2c,stroke:#900,color:#fff;
+    class ns_default,ns_vault,pod,sa,cm,vsts,secret,helm,sdk k8s;
+    class iam,kms,consume_role,vault_role aws;
+    class oidc,sts_svc,consume_perm,vault_perm,github sec;
+
+    style default_ns stroke:#2eb82e,stroke-dasharray: 5 5,fill:none
+    style vault_ns stroke:#e02020,stroke-dasharray: 5 5,fill:none
