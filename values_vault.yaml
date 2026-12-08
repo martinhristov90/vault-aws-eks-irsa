@@ -256,7 +256,8 @@ server:
 
   ha:
     enabled: true
-    replicas: 3
+    # Number of Vault pods (Raft voters), set via var.vault_replicas
+    replicas: ${vault_replicas}
 
     # Set the api_addr configuration for Vault HA
     # See https://developer.hashicorp.com/vault/docs/configuration#api_addr
@@ -477,13 +478,13 @@ serverTelemetry:
             summary: Vault too many infinity tokens (instance {{ $labels.instance }})
             description: "Too many infinity tokens {{ $labels.instance }}: {{ $value | printf \"%.2f\"}}%\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
         - alert: VaultClusterDegraded
-          # Fires when fewer than 3 pods are reporting the vault_core_active metric for 10 minutes.
+          # Fires when fewer than ${vault_replicas} pods (var.vault_replicas) are reporting the vault_core_active metric for 10 minutes.
           # Note: vault_core_active is 1 on the leader and 0 on standbys — only 1 pod is ever
           # "active" at a time. count() here counts how many pods are reporting the metric at all,
-          # regardless of its value. A count < 3 means one or more pods have stopped reporting
+          # regardless of its value. A count < replicas means one or more pods have stopped reporting
           # (crashed, evicted, or not yet joined Raft).
           # for: 10m avoids false positives during initial startup when pods join sequentially.
-          expr: count(vault_core_active) < 3
+          expr: count(vault_core_active) < ${vault_replicas}
           for: 10m
           labels:
             severity: warning

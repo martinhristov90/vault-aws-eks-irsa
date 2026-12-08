@@ -53,6 +53,17 @@ variable "vault_type" {
   }
 }
 
+variable "vault_replicas" {
+  type        = number
+  default     = 3
+  description = "Number of Vault server pods (Raft voters) in the StatefulSet. Use an odd number (1, 3, 5, 7) to keep Raft quorum healthy"
+
+  validation {
+    condition     = var.vault_replicas >= 1 && var.vault_replicas == floor(var.vault_replicas)
+    error_message = "vault_replicas must be a whole number greater than or equal to 1"
+  }
+}
+
 variable "enable_prometheus_servicemonitor" {
   type    = bool
   default = true

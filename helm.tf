@@ -29,6 +29,7 @@ resource "helm_release" "vault_server" {
       vault_server_aws_role            = aws_iam_role.vault_eks_server_role.arn
       kms_key_id                       = aws_kms_key.vault_server_kms_key.id # AWS KMS key used for seal/unseal
       git_repository                   = var.git_repository
+      vault_replicas                   = var.vault_replicas
     })}"
   ]
   depends_on = [kubernetes_secret_v1.vault-ent-license, module.acm_ingress, kubernetes_secret_v1.vault_tls]
