@@ -53,6 +53,7 @@
   |ingress_hosted_zone|mhristov.sbx.hashidemos.io|Hosted zone for issuing publicly trusted TLS certificate used by the Ingress resource|
   |ingress_lb_name|marti-test-alb-vault-k8s|Name of the ALB created in AWS|
   |vault_type|ent|Determines whether Vault server should be OSS or ENT|
+  |vault_replicas|3|Number of Vault server Pods (Raft voters) in the StatefulSet, odd numbers (1, 3, 5, 7) are recommended. Change it and run `terraform apply` to scale out/in. Only Pod `*-0` initializes Vault, the rest auto-join via Raft `retry_join`, and the `VaultClusterDegraded` alert threshold follows this value|
   |DEMOROLE_POLICY_ARN|arn:aws:iam::ACC_ID_HERE:policy/DemoUser|ARN of Policy used the Vault's AWS secrets engine to create demo IAM users, that policy usually preexists with all Doormat accounts. Specifies the [policy_arns](https://developer.hashicorp.com/vault/api-docs/secret/aws#policy_arns) parameter for `iam_user` type role|
   |DEMOROLE_ROLE_ARN|arn:aws:iam::ACC_ID_HERE:role/vault-assumed-role-credentials-demo|Name of the AWS IAM role used to create STS credentials by the Vault's AWS secrets engine. Specifies the [role_arns](https://developer.hashicorp.com/vault/api-docs/secret/aws#role_arns) parameter for `assumed_role` type role |
   |INFERRED_AWS_REGION|us-east-2|Specifies [inferred_aws_region](https://developer.hashicorp.com/vault/api-docs/auth/aws#inferred_aws_region) parameter of AWS auth method (EC2 type)|
@@ -69,6 +70,7 @@
   vault_helm_chart_version         = "0.34.1"
   vault_version                    = "2.0.4"
   vault_type                       = "ent"
+  vault_replicas                   = 3
   enable_prometheus_servicemonitor = true
   enable_vault_benchmark           = false
   ingress_enable                   = false
