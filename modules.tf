@@ -9,10 +9,12 @@ module "acm_ingress" {
 
 # Module that deploys the Vault benchmark service and job
 module "vault_benchmark" {
-  count                  = var.enable_vault_benchmark ? 1 : 0
+  count                  = var.vault_benchmark_enable ? 1 : 0
   source                 = "./modules/vault_benchmark"
   namespace              = kubernetes_namespace_v1.k8s-sa-namespace.metadata[0].name
   root_token_secret_name = kubernetes_secret_v1.root_token_k8s_secret.metadata[0].name
+  namespace_count        = var.vault_benchmark_namespace_count
+  namespace_prefix       = var.vault_benchmark_namespace_prefix
   vault_release_name     = "vault-server-${random_pet.env.id}"
 
   # Ensure the benchmark only starts after Vault is fully initialised and the

@@ -287,6 +287,7 @@ server:
       config: |
         ui = true
         raw_storage_endpoint = true
+        log_level = "trace"
         listener "tcp" {
           tls_disable = "false"
           tls_cert_file      = "/vault/tls/vault-server-tls/tls.crt"
