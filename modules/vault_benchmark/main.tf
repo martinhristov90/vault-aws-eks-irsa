@@ -14,8 +14,32 @@ variable "vault_release_name" {
   type        = string
 }
 
+variable "namespace_count" {
+  description = "Number of Vault Enterprise namespaces to create and benchmark. When > 0, an AppRole auth method (approle_auth test) and a KV v2 secrets engine (kvv2_write test) are created inside each namespace (one vault-benchmark process per namespace). When 0, the single root-namespace benchmark config is used"
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.namespace_count >= 0 && var.namespace_count == floor(var.namespace_count)
+    error_message = "namespace_count must be a whole number greater than or equal to 0"
+  }
+}
+
+variable "namespace_prefix" {
+  description = "Prefix of the Vault namespaces to create, namespaces are named <prefix>-1 ... <prefix>-N"
+  type        = string
+  default     = "bench-ns"
+}
+
+variable "workers_per_namespace" {
+  description = "Number of vault-benchmark workers for each namespace process, kept low as one process per namespace runs in the same container"
+  type        = number
+  default     = 2
+}
+
 locals {
-  vault_service_name = "vault-benchmark-service"
+  vault_service_name   = "vault-benchmark-service"
+  benchmark_namespaces = [for i in range(1, var.namespace_count + 1) : "${var.namespace_prefix}-${i}"]
 }
 
 

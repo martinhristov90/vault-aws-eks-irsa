@@ -26,13 +26,47 @@ resource "kubernetes_job_v1" "demo" {
             read_only  = true
           }
         }
+        # Creates the Vault namespaces (Vault Enterprise only) before the benchmark runs.
+        # Idempotent: an already existing namespace is not treated as an error.
+        dynamic "init_container" {
+          for_each = var.namespace_count > 0 ? [1] : []
+          content {
+            name    = "create-namespaces"
+            image   = "curlimages/curl:8.7.1"
+            command = ["/bin/sh", "-c"]
+            args = [<<-EOT
+              TOKEN=$(cat /vault-root-creds/root_token | tr -d '\n')
+              for ns in ${join(" ", local.benchmark_namespaces)}; do
+                until code=$(curl -s -o /tmp/ns.out -w '%%{http_code}' --cacert /vault-ca/ca.crt -H "X-Vault-Token: $TOKEN" -X POST "https://${local.vault_service_name}.${var.namespace}:8200/v1/sys/namespaces/$ns") && [ "$code" != "000" ]; do
+                  echo "Vault not reachable, retrying..."; sleep 2
+                done
+                case "$code" in
+                  2*) echo "namespace $ns ready" ;;
+                  *) if grep -qi "already exists\|existing" /tmp/ns.out; then echo "namespace $ns already exists"; else echo "failed to create namespace $ns (HTTP $code): $(cat /tmp/ns.out)"; exit 1; fi ;;
+                esac
+              done
+            EOT
+            ]
+            volume_mount {
+              mount_path = "/vault-ca"
+              name       = "vault-ca"
+              read_only  = true
+            }
+            volume_mount {
+              mount_path = "/vault-root-creds"
+              name       = "vault-root-creds"
+              read_only  = true
+            }
+          }
+        }
         container {
           name  = "vault-benchmark"
           image = "hashicorp/vault-benchmark:latest"
           # Read the root token from the mounted secret at runtime, trim the
           # trailing newline, export it as VAULT_TOKEN, then run the benchmark.
           command = ["/bin/sh", "-c"]
-          args    = ["export VAULT_TOKEN=$(cat /vault-root-creds/root_token | tr -d '\\n') && vault-benchmark run -config=/config/k8s.hcl"]
+          # With namespace_count > 0, one vault-benchmark process per namespace config is started in parallel.
+          args = [var.namespace_count > 0 ? "export VAULT_TOKEN=$(cat /vault-root-creds/root_token | tr -d '\\n') && for f in /config/${var.namespace_prefix}-*.hcl; do vault-benchmark run -config=$f & done; wait" : "export VAULT_TOKEN=$(cat /vault-root-creds/root_token | tr -d '\\n') && vault-benchmark run -config=/config/k8s.hcl"]
           volume_mount {
             mount_path = "/config"
             name       = "vault-benchmark-configmap"
